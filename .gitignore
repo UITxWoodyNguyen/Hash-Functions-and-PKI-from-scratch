@@ -1,4 +1,5 @@
 .vscode/*
+apache-server/
 
 # CMake & build directories
 build/
