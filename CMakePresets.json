@@ -1,0 +1,71 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 16,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "mingw",
+      "displayName": "Windows - MSYS2 UCRT64/MinGW",
+      "generator": "MinGW Makefiles",
+      "binaryDir": "${sourceDir}/build_windows_mingw",
+      "cacheVariables": {
+        "NT_HASH_BUILD_VARIANT": "windows_mingw"
+      }
+    },
+    {
+      "name": "msvc",
+      "displayName": "Windows - Visual Studio 2026/MSVC",
+      "generator": "Visual Studio 18 2026",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build_windows_msvc",
+      "cacheVariables": {
+        "OPENSSL_ROOT_DIR": "D:/UIT/NT219/libs/openssl/msvc",
+        "NT_HASH_BUILD_VARIANT": "windows_msvc"
+      }
+    },
+    {
+      "name": "linux-gcc",
+      "displayName": "Linux - GCC",
+      "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/build_linux_gcc",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "gcc",
+        "CMAKE_CXX_COMPILER": "g++",
+        "NT_HASH_BUILD_VARIANT": "linux_gcc"
+      }
+    },
+    {
+      "name": "linux-clang",
+      "displayName": "Linux - Clang",
+      "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/build_linux_clang",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "NT_HASH_BUILD_VARIANT": "linux_clang"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "mingw",
+      "configurePreset": "mingw"
+    },
+    {
+      "name": "msvc",
+      "configurePreset": "msvc",
+      "configuration": "Release"
+    },
+    {
+      "name": "linux-gcc",
+      "configurePreset": "linux-gcc"
+    },
+    {
+      "name": "linux-clang",
+      "configurePreset": "linux-clang"
+    }
+  ]
+}

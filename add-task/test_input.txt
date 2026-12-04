@@ -1,0 +1,2 @@
+Hashing a file using OpenSSL DLL.
+Python ctypes calls native C functions.

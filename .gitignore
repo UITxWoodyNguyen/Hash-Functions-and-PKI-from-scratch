@@ -1,0 +1,67 @@
+# CMake & build directories
+build/
+build_*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+
+# Compiled binaries, shared libraries & object files
+*.exe
+*.dll
+*.so
+*.so.*
+*.dylib
+*.lib
+*.a
+*.exp
+*.pdb
+*.idb
+*.obj
+*.o
+*.tlog
+*.recipe
+*.lastbuildstate
+*.vcxproj*
+*.sln
+*.slnx
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# PKI private keys & generated certificates (keep pki/csr.cnf tracked)
+*.key
+*.pem
+pki/*.csr
+pki/*.der
+pki/*.crt
+pki/*.zip
+
+# Task C generated outputs & HashClash collision artifacts
+contract_fair.txt
+contract_fraud.txt
+switch.txt
+MD5SUMS
+SHA256SUMS
+m.txt
+textcoll/
+
+md5/*
+!md5/.gitkeep
+sha1/*
+!sha1/.gitkeep
+cpc/*
+!cpc/.gitkeep
+
+# Logs & temporary captures
+*.log
+
+# IDE & OS files
+.vscode/*
+!.vscode/tasks.json
+.DS_Store
+Thumbs.db
