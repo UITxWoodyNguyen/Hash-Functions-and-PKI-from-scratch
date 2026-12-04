@@ -36,9 +36,9 @@ keyUsage         = critical, digitalSignature
 extendedKeyUsage = serverAuth
 ```
 
-Generate key, CSR, and DER CSR in `Lab-5\pki\`:
-```powershell
-cd D:\UIT\NT219\Task-on-class\Lab-5\pki
+Generate key, CSR, and DER CSR in `Lab-5\pki\` (**CMD**):
+```cmd
+cd /d D:\UIT\NT219\Task-on-class\Lab-5\pki
 C:\Apache24\bin\openssl.exe genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -pkeyopt ec_param_enc:named_curve -out server-ecdsa384.key
 C:\Apache24\bin\openssl.exe req -new -key server-ecdsa384.key -config csr.cnf -sha384 -out server.csr
 C:\Apache24\bin\openssl.exe req -in server.csr -noout -verify -subject
@@ -46,12 +46,12 @@ C:\Apache24\bin\openssl.exe req -in server.csr -outform DER -out server.der
 ```
 
 ### 1.3 Predict ZeroSSL CNAME Record Using `nt_hash`
-```powershell
+```cmd
 ..\build_windows_msvc\bin\hashcli.exe MD5 -f server.der
 ..\build_windows_msvc\bin\hashcli.exe SHA256 -f server.der
 ```
 Or via Python (`python\nt_hash.py`):
-```powershell
+```cmd
 py -3 -c "import sys; sys.path.insert(0,'../python'); import nt_hash; d=open('server.der','rb').read(); print('_' + nt_hash.digest('MD5',d).hex() + '.nmtnt219lab.wuaze.com'); s=nt_hash.digest('SHA256',d).hex(); print(f'{s[:32]}.{s[32:]}.sectigo.com')"
 ```
 
@@ -59,45 +59,52 @@ py -3 -c "import sys; sys.path.insert(0,'../python'); import nt_hash; d=open('se
 1. Sign in at `https://zerossl.com/` (`https://app.zerossl.com`), select **New Certificate** → enter `nmtnt219lab.wuaze.com` → **90-Day Certificate**.
 2. Turn **Auto-Generate CSR OFF**, paste the entire `server.csr` (`-----BEGIN CERTIFICATE REQUEST-----` ... `-----END CERTIFICATE REQUEST-----`), select the **Free** plan.
 3. Choose **DNS (CNAME)** validation and compare ZeroSSL's **Name** and **Point To** against your `hashcli.exe` prediction.
-4. Add the CNAME record in InfinityFree: `https://dash.infinityfree.com/accounts` → **DNS Records** → **Manage** → **Add Record** → **CNAME** (record name `._<MD5>` part before `.nmtnt219lab.wuaze.com`, destination without trailing dot).
-5. Verify DNS propagation before clicking **Verify Domain** in ZeroSSL:
-   ```powershell
-   nslookup -type=CNAME _<MD5>.nmtnt219lab.wuaze.com 1.1.1.1
-   nslookup -type=CNAME _<MD5>.nmtnt219lab.wuaze.com 8.8.8.8
+4. Add the CNAME record in InfinityFree: `https://dash.infinityfree.com/accounts` → **DNS Records** → **Manage** → **Add Record** → **CNAME** (record name is `_<your-32-hex-md5>` without `.nmtnt219lab.wuaze.com`, destination without trailing dot).
+5. Verify DNS propagation before clicking **Verify Domain** in ZeroSSL (replace `<your-32-hex-md5>` with your actual 32-char MD5 string—do **not** include `<` or `>` because `<` is CMD input redirection):
+   ```cmd
+   nslookup -type=CNAME _<your-32-hex-md5>.nmtnt219lab.wuaze.com 1.1.1.1
+   nslookup -type=CNAME _<your-32-hex-md5>.nmtnt219lab.wuaze.com 8.8.8.8
+   ```
+   Or auto-resolve from `server.der` in CMD:
+   ```cmd
+   for /f %m in ('..\build_windows_msvc\bin\hashcli.exe MD5 -f server.der') do nslookup -type=CNAME _%m.nmtnt219lab.wuaze.com 1.1.1.1
    ```
 6. Download the issued certificate zip (**Default** server type) and place `certificate.crt` and `ca_bundle.crt` into `D:\UIT\NT219\Task-on-class\Lab-5\pki\`.
 
 ### 1.5 Build `fullchain.pem` & Verify Certificate (Task D7)
-Create `fullchain.pem` (leaf certificate **first**, then CA bundle):
-```powershell
-cd D:\UIT\NT219\Task-on-class\Lab-5\pki
-Get-Content certificate.crt, ca_bundle.crt | Set-Content -Encoding ascii fullchain.pem
+Create `fullchain.pem` in **CMD** (leaf certificate **first**, then CA bundle):
+```cmd
+cd /d D:\UIT\NT219\Task-on-class\Lab-5\pki
+py -3 -c "open('fullchain.pem','wb').write(open('certificate.crt','rb').read().rstrip()+b'\n'+open('ca_bundle.crt','rb').read())"
 ```
+*(Or in PowerShell: `Get-Content certificate.crt, ca_bundle.crt | Set-Content -Encoding ascii fullchain.pem`.)*
 
-Verify key match, fields, hostname, and fingerprint:
-```powershell
-$OSSL = "C:\Apache24\bin\openssl.exe"
-$H = "..\build_windows_msvc\bin\hashcli.exe"
+Verify key match, fields, hostname, and fingerprint (**CMD**):
+```cmd
+set OSSL=C:\Apache24\bin\openssl.exe
+set H=..\build_windows_msvc\bin\hashcli.exe
 
-& $OSSL x509 -in certificate.crt -noout -subject -issuer -dates -ext subjectAltName,keyUsage,extendedKeyUsage
-& $OSSL crl2pkcs7 -nocrl -certfile ca_bundle.crt | & $OSSL pkcs7 -print_certs -noout
+%OSSL% x509 -in certificate.crt -noout -subject -issuer -dates -ext subjectAltName,keyUsage,extendedKeyUsage
+%OSSL% crl2pkcs7 -nocrl -certfile ca_bundle.crt | %OSSL% pkcs7 -print_certs -noout
 
-# 1. Public key match (SPKI SHA-256)
-& $OSSL x509 -in certificate.crt -noout -pubkey | & $OSSL pkey -pubin -outform DER -out cert-spki.der
-& $OSSL pkey -in server-ecdsa384.key -pubout -outform DER -out key-spki.der
-& $H SHA256 -f cert-spki.der
-& $H SHA256 -f key-spki.der
+:: 1. Public key match (SPKI SHA-256)
+%OSSL% x509 -in certificate.crt -noout -pubkey | %OSSL% pkey -pubin -outform DER -out cert-spki.der
+%OSSL% pkey -in server-ecdsa384.key -pubout -outform DER -out key-spki.der
+%H% SHA256 -f cert-spki.der
+%H% SHA256 -f key-spki.der
 
-# 2. Verify chain & hostname
-& $OSSL verify -untrusted ca_bundle.crt -purpose sslserver -verify_hostname nmtnt219lab.wuaze.com certificate.crt
-& $OSSL x509 -in certificate.crt -noout -checkhost www.nmtnt219lab.wuaze.com
+:: 2. Verify chain & hostname (Windows OpenSSL needs an explicit CA bundle via -CAfile)
+%OSSL% verify -CAfile "C:\Program Files\Git\mingw64\etc\ssl\certs\ca-bundle.crt" -untrusted ca_bundle.crt -purpose sslserver -verify_hostname nmtnt219lab.wuaze.com certificate.crt
+%OSSL% x509 -in certificate.crt -noout -checkhost www.nmtnt219lab.wuaze.com
 
-# 3. Fingerprint via hashcli vs openssl
-& $OSSL x509 -in certificate.crt -outform DER -out cert.der
-& $H SHA256 -f cert.der
-& $OSSL x509 -in certificate.crt -noout -fingerprint -sha256
+:: 3. Fingerprint via hashcli vs openssl
+%OSSL% x509 -in certificate.crt -outform DER -out cert.der
+%H% SHA256 -f cert.der
+%OSSL% x509 -in certificate.crt -noout -fingerprint -sha256
 ```
 Also look up `https://crt.sh/?q=nmtnt219lab.wuaze.com` and compare the logged precertificate SHA-256 with your leaf certificate fingerprint.
+
+> **Note on ZeroSSL dashboard ("Different Certificate Installed"):** ZeroSSL probes `https://nmtnt219lab.wuaze.com/` over public DNS, which hits InfinityFree's servers (InfinityFree enforces its own system-wide cert and does not allow uploading custom certs). That warning is **expected**—your certificate is already issued and is verified locally on your Apache server in Parts 2–4.
 
 ---
 
@@ -106,15 +113,15 @@ Also look up `https://crt.sh/?q=nmtnt219lab.wuaze.com` and compare the logged pr
 Your system already has **Apache 2.4.71 (Win64)** installed at `C:\Apache24` (built with **OpenSSL 3.5.9**).
 
 ### 2.1 Create `C:\Apache24\conf\ssl` and Copy Files
-Run **PowerShell / CMD as Administrator**:
-```powershell
-New-Item -ItemType Directory -Force C:\Apache24\conf\ssl | Out-Null
-Copy-Item D:\UIT\NT219\Task-on-class\Lab-5\pki\certificate.crt C:\Apache24\conf\ssl\certificate.crt
-Copy-Item D:\UIT\NT219\Task-on-class\Lab-5\pki\ca_bundle.crt C:\Apache24\conf\ssl\ca_bundle.crt
-Copy-Item D:\UIT\NT219\Task-on-class\Lab-5\pki\fullchain.pem C:\Apache24\conf\ssl\fullchain.pem
-Copy-Item D:\UIT\NT219\Task-on-class\Lab-5\pki\server-ecdsa384.key C:\Apache24\conf\ssl\ec-private-key.pem
+Run **CMD as Administrator**:
+```cmd
+mkdir C:\Apache24\conf\ssl
+copy D:\UIT\NT219\Task-on-class\Lab-5\pki\certificate.crt C:\Apache24\conf\ssl\certificate.crt
+copy D:\UIT\NT219\Task-on-class\Lab-5\pki\ca_bundle.crt C:\Apache24\conf\ssl\ca_bundle.crt
+copy D:\UIT\NT219\Task-on-class\Lab-5\pki\fullchain.pem C:\Apache24\conf\ssl\fullchain.pem
+copy D:\UIT\NT219\Task-on-class\Lab-5\pki\server-ecdsa384.key C:\Apache24\conf\ssl\ec-private-key.pem
 
-# Lock down private key permissions
+:: Lock down private key permissions
 icacls C:\Apache24\conf\ssl\ec-private-key.pem /inheritance:r /grant:r "Administrators:F" "SYSTEM:F"
 ```
 
@@ -142,7 +149,8 @@ Open `C:\Apache24\conf\httpd.conf` as Administrator:
    ```
 
 ### 2.3 Test Apache Basic Startup & Service Commands
-First verify syntax & plain HTTP (before or with `#SSLCertificateFile` commented if testing without certs):
+> **Note:** If you already enabled `Include conf/extra/httpd-ssl.conf`, run **Part 3** before running `httpd.exe -t` (otherwise Apache complains that the default `C:/Apache24/conf/server.crt` on line 144 of `httpd-ssl.conf` does not exist). To test plain HTTP `http://localhost/` before configuring `httpd-ssl.conf`, comment out `Include conf/extra/httpd-ssl.conf` temporarily.
+
 ```cmd
 :: Test syntax
 C:\Apache24\bin\httpd.exe -t
@@ -174,8 +182,8 @@ C:\Apache24\bin\openssl.exe enc -list
 
 Edit `C:\Apache24\conf\extra\httpd-ssl.conf`.
 
-### 3.1 TLS Policy (`<IfDefine ENABLE_TLS13>`)
-Per the Lab 05 cryptographic policy (**TLS 1.3 only**, **256-bit AEADs only**, **X25519/X448 + pure ML-KEM** since Apache's OpenSSL is `3.5.9 ≥ 3.5`, no hybrid groups, and `ecdsa_secp384r1_sha384`):
+### 3.1 TLS Policy (`<IfDefine ENABLE_TLS13>`, lines 52–53 & 79–80)
+In `C:\Apache24\conf\extra\httpd-ssl.conf`, remove or comment out the default `SSLCipherSuite` / `SSLProxyCipherSuite` (lines 52–53) and `SSLProtocol` / `SSLProxyProtocol` (lines 79–80), and replace them with the Lab 05 TLS 1.3 policy (**TLS 1.3 only**, **256-bit AEADs only**, **X25519/X448 + pure ML-KEM** since Apache's OpenSSL is `3.5.9 ≥ 3.5`, no hybrid groups, and `ecdsa_secp384r1_sha384`):
 
 ```apache
 <IfDefine ENABLE_TLS13>
@@ -193,21 +201,28 @@ Per the Lab 05 cryptographic policy (**TLS 1.3 only**, **256-bit AEADs only**, *
 ```
 > **Why `TLSv1.3` only & no `TLS_AES_128_GCM_SHA256`?** Lab 05 Task E5 explicitly tests that **TLS 1.2 (`N1`)**, **128-bit `TLS_AES_128_GCM_SHA256` (`N2`)**, and **`P-256` (`N3`)** are refused by the server. (If `httpd -t` rejects `MLKEM1024`, change `Groups` to `X25519:X448`.)
 
-### 3.2 VirtualHost for `nmtnt219lab.wuaze.com`
-Replace the default `<VirtualHost _default_:443>...</VirtualHost>` block in `httpd-ssl.conf` with:
+### 3.2 VirtualHost for `nmtnt219lab.wuaze.com` (lines 121–166)
+Inside the `<VirtualHost _default_:443>` block of `C:\Apache24\conf\extra\httpd-ssl.conf`, update these exact lines:
+
+- **Line 125**: `ServerName nmtnt219lab.wuaze.com:443`
+- **Below line 132 (`SSLEngine on`)**: add `Header always set Strict-Transport-Security "max-age=300"`
+- **Line 144**: `SSLCertificateFile "${SRVROOT}/conf/ssl/fullchain.pem"`
+- **Line 154**: `SSLCertificateKeyFile "${SRVROOT}/conf/ssl/ec-private-key.pem"`
+- **Line 165** (uncomment): `SSLCertificateChainFile "${SRVROOT}/conf/ssl/ca_bundle.crt"`
+
+*(Or replace the `<VirtualHost _default_:443>...</VirtualHost>` block cleanly with:)*
 
 ```apache
 <VirtualHost *:443>
   DocumentRoot "${SRVROOT}/htdocs"
   ServerName nmtnt219lab.wuaze.com:443
   SSLEngine on
+  Header always set Strict-Transport-Security "max-age=300"
 
   # fullchain.pem = certificate.crt + ca_bundle.crt (leaf first)
   SSLCertificateFile      "${SRVROOT}/conf/ssl/fullchain.pem"
   SSLCertificateKeyFile   "${SRVROOT}/conf/ssl/ec-private-key.pem"
   SSLCertificateChainFile "${SRVROOT}/conf/ssl/ca_bundle.crt"
-
-  Header always set Strict-Transport-Security "max-age=300"
 
   ErrorLog  "${SRVROOT}/logs/ssl_error.log"
   CustomLog "${SRVROOT}/logs/ssl_request.log" \
@@ -248,20 +263,22 @@ Replace the default `<VirtualHost _default_:443>...</VirtualHost>` block in `htt
    ```
 
 ### 4.2 Evidence: Positive & Negative Checks (Task E5)
-```powershell
-$D = "nmtnt219lab.wuaze.com"
-$OSSL = "C:\Apache24\bin\openssl.exe"
+Run in **CMD**:
+```cmd
+set D=nmtnt219lab.wuaze.com
+set OSSL=C:\Apache24\bin\openssl.exe
+set CA=C:\Program Files\Git\mingw64\etc\ssl\certs\ca-bundle.crt
 
-# Positive check (must exit 0: TLSv1.3, AES-256-GCM or ChaCha20, ecdsa_secp384r1_sha384, X25519/MLKEM, Verification: OK)
-& $OSSL s_client -connect 127.0.0.1:443 -servername $D -verify_hostname $D -verify_return_error -brief < NUL
-C:\Apache24\bin\curl.exe -sSI https://$D/
-C:\Apache24\bin\curl.exe -sSI --resolve "${D}:443:127.0.0.1" https://$D/
+:: Positive check (must exit 0: TLSv1.3, AES-256-GCM or ChaCha20, ecdsa_secp384r1_sha384, X25519/MLKEM, Verification: OK)
+%OSSL% s_client -connect 127.0.0.1:443 -servername %D% -verify_hostname %D% -verify_return_error -CAfile "%CA%" -brief < NUL
+C:\Apache24\bin\curl.exe -sSI https://%D%/
+C:\Apache24\bin\curl.exe -sSI --resolve %D%:443:127.0.0.1 https://%D%/
 
-# Negative checks (N1-N4 must ALL fail with non-zero exit)
-& $OSSL s_client -connect 127.0.0.1:443 -servername $D -tls1_2 -brief < NUL
-& $OSSL s_client -connect 127.0.0.1:443 -servername $D -ciphersuites TLS_AES_128_GCM_SHA256 -brief < NUL
-& $OSSL s_client -connect 127.0.0.1:443 -servername $D -groups P-256 -brief < NUL
-& $OSSL s_client -connect 127.0.0.1:443 -servername $D -verify_hostname "www.$D" -verify_return_error -brief < NUL
+:: Negative checks (N1-N4 must ALL fail with non-zero exit)
+%OSSL% s_client -connect 127.0.0.1:443 -servername %D% -tls1_2 -CAfile "%CA%" -brief < NUL
+%OSSL% s_client -connect 127.0.0.1:443 -servername %D% -ciphersuites TLS_AES_128_GCM_SHA256 -CAfile "%CA%" -brief < NUL
+%OSSL% s_client -connect 127.0.0.1:443 -servername %D% -groups P-256 -CAfile "%CA%" -brief < NUL
+%OSSL% s_client -connect 127.0.0.1:443 -servername %D% -verify_hostname www.%D% -verify_return_error -CAfile "%CA%" -brief < NUL
 C:\Apache24\bin\curl.exe -sSI https://127.0.0.1/
 ```
 
