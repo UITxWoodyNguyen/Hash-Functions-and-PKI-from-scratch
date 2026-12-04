@@ -1,4 +1,8 @@
-.vscode/*
+# IDE files
+.vscode/
+.idea/
+*.user
+*.suo
 apache-server/
 
 # CMake & build directories
